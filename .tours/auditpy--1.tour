@@ -1,0 +1,21 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "audit.py 점검 1-1",
+  "steps": [
+    {
+      "file": "audit.py",
+      "description": "1Q. 루트 계정에 대해 확인하는 명령어 없음",
+      "line": 26
+    },
+    {
+      "file": "audit.py",
+      "description": "2Q. 루트 계정에 MFA 미설정인 경우에만 실행되어야하는 조치 방법. if구문 필요",
+      "line": 30
+    },
+    {
+      "file": "audit.py",
+      "description": "1A. 주석 수정 : AccountMFAEnabled = 루트 사용자의 MFA 상태 설정값",
+      "line": 18
+    }
+  ]
+}
