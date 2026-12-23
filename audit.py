@@ -18,16 +18,18 @@ raw["account_summary"] = summary                   # 원본을 증거로 보관
 if summary["AccountMFAEnabled"] == 1:              # AccountMFAEnabled = 루트 사용자의 MFA 상태 (IAM 사용자 아님). 1=켜짐, 0=꺼짐
     root_result = "PASS"
     root_reason = ""
+    root_fix = ""
 else:
     root_result = "FAIL"
     root_reason = "루트 MFA 미설정"
+    root_fix = "루트 계정에 MFA 등록"
 results.append({                                    # 결과 한 줄을 딕셔너리로 만들어 목록에 추가
     "checked_at": now,             # 언제 점검했나
     "check": "루트 계정 MFA",       # 무엇을 점검했나
     "resource": "root",            # 어느 대상을 봤나
     "result": root_result,         # 통과/실패
     "reason": root_reason,         # 실패 이유
-    "fix": "루트 계정에 MFA 등록",  # 조치 방법
+    "fix": root_fix,  # 조치 방법 (실패일 때만)
 })
 
 # ===== 점검 1-2: IAM 사용자 MFA =====
@@ -41,7 +43,7 @@ for u in users:                                               # 사용자를 한
 
     # 콘솔(비밀번호) 로그인이 가능한 사용자인지 확인
     try:                                                      # 일단 시도해 보고
-        iam.get_login_profile(UserName=name)                  # 콘솔 비밀번호 정보를 요청
+        iam.get_login_profile(UserName=name)                  # 로그인 프로필 조회 (콘솔 비밀번호가 설정돼 있는지만 확인, 비밀번호 값은 안 옴)
         console = True                                        # 에러 없이 왔으면 → 콘솔 로그인 가능
     except iam.exceptions.NoSuchEntityException:              # "그런 정보 없음" 에러가 나면
         console = False                                       # → 콘솔 로그인 불가 (코드 전용 계정)
@@ -49,9 +51,11 @@ for u in users:                                               # 사용자를 한
     if console and len(mfa) == 0:                             # 콘솔 로그인이 되는데 MFA 장치가 0개면
         result = "FAIL"
         reason = "콘솔 로그인이 가능한데 MFA가 없음"
+        fix = "사용자에게 MFA 등록"
     else:                                                     # 그 외(콘솔 없음, 또는 MFA 있음)
         result = "PASS"
         reason = ""
+        fix = ""
 
     results.append({                     # 결과 한 줄 추가 (칸 구성은 점검 1-1과 동일)
         "checked_at": now,
@@ -59,7 +63,7 @@ for u in users:                                               # 사용자를 한
         "resource": name,
         "result": result,
         "reason": reason,
-        "fix": "사용자에게 MFA 등록",
+        "fix": fix,
     })
 
 # ---------- 점검 2: SSH(22) 전체 개방 보안그룹 ----------
@@ -83,9 +87,11 @@ for sg in sgs:                        # 보안그룹을 하나씩 꺼냄
     if open_ssh:                      # 규칙을 다 본 뒤, 하나라도 걸렸으면 실패
         result = "FAIL"
         reason = "SSH(22)가 인터넷 전체에 열려 있음"
+        fix = "소스를 필요한 IP로 제한"
     else:
         result = "PASS"
         reason = ""
+        fix = ""
 
     results.append({
         "checked_at": now,
@@ -93,7 +99,7 @@ for sg in sgs:                        # 보안그룹을 하나씩 꺼냄
         "resource": f"{sg['GroupId']} ({sg['GroupName']})",   # 예: "sg-0abc... (test-open-ssh)"
         "result": result,
         "reason": reason,
-        "fix": "소스를 필요한 IP로 제한",
+        "fix": fix,
     })
 
 # ---------- 점검 3: GuardDuty (모든 리전) ----------
@@ -112,9 +118,11 @@ for reg in regions:                            # 리전을 하나씩 꺼냄
     if enabled:
         result = "PASS"
         reason = ""
+        fix = ""
     else:                                      # 탐지기가 없거나 꺼져 있으면 실패
         result = "FAIL"
         reason = "이 리전에서 위협 탐지가 꺼져 있음"
+        fix = "해당 리전 GuardDuty 활성화"
 
     results.append({
         "checked_at": now,
@@ -122,7 +130,7 @@ for reg in regions:                            # 리전을 하나씩 꺼냄
         "resource": region,
         "result": result,
         "reason": reason,
-        "fix": "해당 리전 GuardDuty 활성화",
+        "fix": fix,
     })
 
 # ---------- 증적 저장 ----------
