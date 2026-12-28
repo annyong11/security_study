@@ -12,6 +12,11 @@ now = datetime.now().strftime("%Y%m%d_%H%M%S")  # 점검 시각을 '20261217_183
 results = []   # 리포트에 들어갈 점검 결과 목록 (한 줄 = 딕셔너리 하나)
 raw = {}       # AWS가 준 원본 응답을 모아두는 딕셔너리 (증거용)
 
+# ===== 점검 실행 계정 기록 =====
+who = boto3.client("sts").get_caller_identity()   # 지금 이 키로 요청하면 누구로 인식되는지 확인
+raw["caller_identity"] = who                       # 증적: 누가 점검했는지 원본에 저장 (계정 ID 포함 전체)
+print("점검 실행 사용자:", who["Arn"])              # 화면에도 출력
+
 # ===== 점검 1-1: 루트 계정 MFA =====
 summary = iam.get_account_summary()["SummaryMap"]  # 계정 전체 요약 정보 받기 (결과는 딕셔너리, 그중 "SummaryMap" 칸만 꺼냄)
 raw["account_summary"] = summary                   # 원본을 증거로 보관
@@ -67,7 +72,7 @@ for u in users:                                               # 사용자를 한
     })
 
 # ---------- 점검 2: SSH(22) 전체 개방 보안그룹 ----------
-sgs = ec2.describe_security_groups()["SecurityGroups"]   # 서울 리전의 보안그룹 목록 받기
+sgs = ec2.describe_security_groups()["SecurityGroups"]   # 기본 리전(aws configure 설정, 현재 서울)의 보안그룹 목록 받기
 raw["security_groups"] = sgs                              # 원본 보관
 
 for sg in sgs:                        # 보안그룹을 하나씩 꺼냄
@@ -134,6 +139,9 @@ for reg in regions:                            # 리전을 하나씩 꺼냄
     })
 
 # ---------- 증적 저장 ----------
+for r in results:                                  # 모든 결과 줄에
+     r["checked_by"] = who["Arn"].split("/")[-1]    # 실행 계정 이름만 넣음 (예: security-auditor, 계정 ID는 빼기)
+
 # 1) 원본 저장 (증거용, 손대지 않음)
 with open(f"raw_{now}.json", "w", encoding="utf-8") as f:   # 'raw_점검시각.json' 파일을 쓰기 모드로 열기
     json.dump(raw, f,                 # raw 딕셔너리를 JSON 형식으로 파일에 쓰기
@@ -144,7 +152,7 @@ with open(f"raw_{now}.json", "w", encoding="utf-8") as f:   # 'raw_점검시각.
 # 2) 리포트 저장 (사람이 보는 표)
 with open(f"report_{now}.csv", "w", newline="", encoding="utf-8-sig") as f:   # utf-8-sig: 엑셀에서 한글이 안 깨지게
     writer = csv.DictWriter(f, fieldnames=[            # 딕셔너리를 칸 이름에 맞춰 쓰는 도구
-        "checked_at", "check", "resource", "result", "reason", "fix"])
+        "checked_at", "checked_by", "check", "resource", "result", "reason", "fix"])
     writer.writeheader()          # 첫 줄에 칸 이름(제목 줄) 쓰기
     writer.writerows(results)     # results 목록의 딕셔너리를 한 줄씩 쓰기
 
